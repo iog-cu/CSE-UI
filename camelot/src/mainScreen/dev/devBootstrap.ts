@@ -43,9 +43,16 @@ export function applyDevCredentialOverrides(): void {
   }
 }
 
+interface DevManifestEntry {
+  /** File name inside MANIFEST_DIR. */
+  file: string;
+  /** Schema version the client would send for this manifest; processors validate per version. */
+  version: number;
+}
+
 interface DevManifestIndex {
-  /** Manifest id (must match a *ManifestID constant) to file name inside MANIFEST_DIR. */
-  manifests: Record<string, string>;
+  /** Manifest id (must match a *ManifestID constant) to exported file. */
+  manifests: Record<string, DevManifestEntry | string>;
 }
 
 /**
@@ -81,16 +88,18 @@ export async function loadDevManifests(): Promise<boolean> {
   }
 
   let loaded = 0;
-  for (const [manifestID, fileName] of entries) {
+  for (const [manifestID, entry] of entries) {
+    // Entries may be a bare file name (schema version 1 assumed) or {file, version}.
+    const fileName = typeof entry === 'string' ? entry : entry.file;
+    const version = typeof entry === 'string' ? 1 : entry.version ?? 1;
     try {
       const response = await fetch(`${MANIFEST_DIR}/${encodeURIComponent(fileName)}`);
       if (!response.ok) {
         console.warn(`Failed to fetch manifest ${manifestID} (HTTP ${response.status})`);
         continue;
       }
-      // The client hands the UI the manifest contents as a JSON string plus a schema version; the
-      // exported files are schema version 1.
-      processManifest(store.dispatch, manifestID, await response.text(), 1);
+      // The client hands the UI the manifest contents as a JSON string plus a schema version.
+      processManifest(store.dispatch, manifestID, await response.text(), version);
       loaded++;
     } catch (e) {
       console.error(`Failed to load manifest ${manifestID}`, e);

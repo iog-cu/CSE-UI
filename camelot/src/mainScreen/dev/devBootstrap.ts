@@ -1,0 +1,108 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+import { game } from '@csegames/library/dist/_baseGame';
+import { processManifest } from '../dataSources/manifest/manifestDefService';
+import { setGameDefsLoaded } from '../redux/loadingSlice';
+import { store } from '../redux/store';
+
+// Dev-only bootstrap for out-of-context (browser) sessions. In-game the client pushes credentials
+// and game-definition manifests to the UI; in a browser neither exists, so without these steps the
+// UI cannot authenticate against the WebAPI and every `requiresGameDefsLoaded` widget stays
+// uninitialized. Nothing here runs when attached to a client.
+
+const MANIFEST_DIR = 'dev-manifests';
+const CREDENTIAL_KEY = 'cu.dev.accessToken';
+const CHARACTER_ID_KEY = 'cu.dev.characterID';
+
+/**
+ * Lets a browser session use real WebAPI credentials without committing any secret.
+ * The values are supplied by the developer at runtime, e.g. in devtools:
+ *   localStorage.setItem('cu.dev.accessToken', '<jwt from /auth/token>')
+ * and are never read in-game (only the out-of-context stub game object is touched).
+ */
+export function applyDevCredentialOverrides(): void {
+  if (game.isClientAttached) {
+    return;
+  }
+
+  try {
+    const accessToken = window.localStorage.getItem(CREDENTIAL_KEY);
+    if (accessToken) {
+      game.accessToken = accessToken;
+    }
+    const characterID = window.localStorage.getItem(CHARACTER_ID_KEY);
+    if (characterID) {
+      game.characterID = characterID;
+    }
+  } catch (e) {
+    console.error('Failed to read development credentials', e);
+  }
+}
+
+interface DevManifestIndex {
+  /** Manifest id (must match a *ManifestID constant) to file name inside MANIFEST_DIR. */
+  manifests: Record<string, string>;
+}
+
+/**
+ * Loads exported game-definition manifests through the normal processing path and marks game defs
+ * as loaded. Expects `<dist>/dev-manifests/index.json` describing the exported files; see
+ * `installDevManifests()` in the repository tooling for how a manifest export is staged there.
+ */
+export async function loadDevManifests(): Promise<boolean> {
+  if (game.isClientAttached) {
+    return false;
+  }
+
+  let index: DevManifestIndex;
+  try {
+    const response = await fetch(`${MANIFEST_DIR}/index.json`);
+    if (!response.ok) {
+      console.warn(
+        `No development manifest index at ${MANIFEST_DIR}/index.json (HTTP ${response.status}). ` +
+          'Game definitions are unavailable; stage a manifest export to develop widgets that need them.'
+      );
+      return false;
+    }
+    index = await response.json();
+  } catch (e) {
+    console.error('Failed to load development manifest index', e);
+    return false;
+  }
+
+  const entries = Object.entries(index?.manifests ?? {});
+  if (entries.length === 0) {
+    console.warn(`Development manifest index at ${MANIFEST_DIR}/index.json lists no manifests`);
+    return false;
+  }
+
+  let loaded = 0;
+  for (const [manifestID, fileName] of entries) {
+    try {
+      const response = await fetch(`${MANIFEST_DIR}/${encodeURIComponent(fileName)}`);
+      if (!response.ok) {
+        console.warn(`Failed to fetch manifest ${manifestID} (HTTP ${response.status})`);
+        continue;
+      }
+      // The client hands the UI the manifest contents as a JSON string plus a schema version; the
+      // exported files are schema version 1.
+      processManifest(store.dispatch, manifestID, await response.text(), 1);
+      loaded++;
+    } catch (e) {
+      console.error(`Failed to load manifest ${manifestID}`, e);
+    }
+  }
+
+  if (loaded === 0) {
+    console.warn('No development manifests could be loaded');
+    return false;
+  }
+
+  store.dispatch(setGameDefsLoaded());
+  console.log(`Loaded ${loaded} development manifests from ${MANIFEST_DIR}`);
+  return true;
+}

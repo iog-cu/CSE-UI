@@ -5,6 +5,7 @@
  */
 
 import { game } from '@csegames/library/dist/_baseGame';
+import { clientAPI } from '@csegames/library/dist/camelotunchained/MainScreenClientAPI';
 import { processManifest } from '../dataSources/manifest/manifestDefService';
 import { setGameDefsLoaded } from '../redux/loadingSlice';
 import { store } from '../redux/store';
@@ -17,6 +18,7 @@ import { store } from '../redux/store';
 const MANIFEST_DIR = 'dev-manifests';
 const CREDENTIAL_KEY = 'cu.dev.accessToken';
 const CHARACTER_ID_KEY = 'cu.dev.characterID';
+const AUTO_CONNECT_KEY = 'cu.dev.autoConnect';
 
 /**
  * Lets a browser session use real WebAPI credentials without committing any secret.
@@ -53,6 +55,28 @@ interface DevManifestEntry {
 interface DevManifestIndex {
   /** Manifest id (must match a *ManifestID constant) to exported file. */
   manifests: Record<string, DevManifestEntry | string>;
+}
+
+/**
+ * Optionally skips the character-selection screen by entering the connected state, the same way the
+ * Play button does. Opt in with localStorage.setItem('cu.dev.autoConnect', '1').
+ */
+function applyDevAutoConnect(): void {
+  if (game.isClientAttached) {
+    return;
+  }
+
+  try {
+    if (window.localStorage.getItem(AUTO_CONNECT_KEY) !== '1') {
+      return;
+    }
+  } catch (e) {
+    console.error('Failed to read development auto-connect flag', e);
+    return;
+  }
+
+  // Give the services a chance to subscribe before the status change is broadcast.
+  window.setTimeout(() => clientAPI.connect(), 1000);
 }
 
 /**
@@ -113,5 +137,6 @@ export async function loadDevManifests(): Promise<boolean> {
 
   store.dispatch(setGameDefsLoaded());
   console.log(`Loaded ${loaded} development manifests from ${MANIFEST_DIR}`);
+  applyDevAutoConnect();
   return true;
 }

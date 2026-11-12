@@ -8,6 +8,7 @@ import { game } from '@csegames/library/dist/_baseGame';
 import { clientAPI } from '@csegames/library/dist/camelotunchained/MainScreenClientAPI';
 import { processManifest } from '../dataSources/manifest/manifestDefService';
 import { setGameDefsLoaded } from '../redux/loadingSlice';
+import { updateStringTable } from '../redux/stringTableSlice';
 import { store } from '../redux/store';
 
 // Dev-only bootstrap for out-of-context (browser) sessions. In-game the client pushes credentials
@@ -19,6 +20,15 @@ const MANIFEST_DIR = 'dev-manifests';
 const CREDENTIAL_KEY = 'cu.dev.accessToken';
 const CHARACTER_ID_KEY = 'cu.dev.characterID';
 const AUTO_CONNECT_KEY = 'cu.dev.autoConnect';
+
+// Widget display names that exist only in this client. In-game these come from the stringtable
+// manifest (game data); until they are added there, the HUD Editor falls back to the raw string id.
+// Out-of-context sessions get them here so the editor is legible while developing the widgets.
+const DEV_STRING_TABLE_ENTRIES: Record<string, string> = {
+  HUDEditorWidgetNameStatusEffectsSelf: 'Status Effects (Self)',
+  HUDEditorWidgetNameStatusEffectsFriendly: 'Status Effects (Friendly Target)',
+  HUDEditorWidgetNameStatusEffectsEnemy: 'Status Effects (Enemy Target)'
+};
 
 /**
  * Lets a browser session use real WebAPI credentials without committing any secret.
@@ -55,6 +65,29 @@ interface DevManifestEntry {
 interface DevManifestIndex {
   /** Manifest id (must match a *ManifestID constant) to exported file. */
   manifests: Record<string, DevManifestEntry | string>;
+}
+
+/**
+ * Adds the widget names for this client to the loaded string table, without overwriting anything the
+ * manifest already provides (updateStringTable replaces the whole table, so merge first).
+ */
+function applyDevStringTableEntries(): void {
+  if (game.isClientAttached) {
+    return;
+  }
+
+  const current = store.getState().stringTable.stringTable ?? {};
+  const merged = { ...current };
+  let added = 0;
+  for (const [id, text] of Object.entries(DEV_STRING_TABLE_ENTRIES)) {
+    if (!merged[id]) {
+      merged[id] = { id, text };
+      added++;
+    }
+  }
+  if (added > 0) {
+    store.dispatch(updateStringTable(merged));
+  }
 }
 
 /**
@@ -136,6 +169,7 @@ export async function loadDevManifests(): Promise<boolean> {
   }
 
   store.dispatch(setGameDefsLoaded());
+  applyDevStringTableEntries();
   console.log(`Loaded ${loaded} development manifests from ${MANIFEST_DIR}`);
   applyDevAutoConnect();
   return true;

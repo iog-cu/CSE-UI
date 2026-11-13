@@ -1763,6 +1763,13 @@ $ShieldMarkerOutlineColor: #032a30;
   }
 }
 
+// Standalone status effects widget: neutralize the frame-relative offsets of the embedded root.
+// (The .simple unit-frame rule that used to sit here went away with the simple frame variant.)
+.HUD-StatusEffectsWidget-Root .HUD-StatusEffects-Root {
+  left: 0;
+  top: 0;
+}
+
 .HUD-PlayerUnitFrame-Root .HUD-StatusEffectsIcon-Root {
   width: 1.9vmin;
   height: 1.9vmin;

@@ -9,10 +9,13 @@ import { connect } from 'react-redux';
 import { HUDHorizontalAnchor, HUDVerticalAnchor } from '@csegames/library/dist/camelotunchained/game/types/HUDTypes';
 import { HUDWidgetRegistration, HUDLayer, isWidgetHidden } from '../../redux/hudSlice';
 import { RootState } from '../../redux/store';
-import { MOCK_ENTITY_ID } from '../../dataSources/mockStatusDataService';
 import StatusEffects from './StatusEffects';
 
 const Root = 'HUD-StatusEffectsWidget-Root';
+
+// Entity id used by the mock entities (camelotMocks.createPlayerEntityState()), shown when the widget
+// has no target to display, e.g. while it is being positioned in the HUD editor.
+const MOCK_ENTITY_ID = 'MOCK';
 
 interface ReactProps {
   source: 'self' | 'friendly' | 'enemy';

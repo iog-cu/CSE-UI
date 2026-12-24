@@ -129,4 +129,6 @@ export function getNewestStatusInstances(
 // "Always on" effects arrive without a duration (the unit-frame icon uses the same `duration <
 // Infinity` test to decide whether to draw a countdown ring). They are context rather than
 // something the player waits out, so the widget shows them compactly.
-export const isPermanentStatus = (status: StatusData): boolean => !isFinite(status.duration);
+// Number.isFinite, not the global: global isFinite coerces (null -> 0), so a status that arrives
+// without a duration would be misclassified as timed.
+export const isPermanentStatus = (status: StatusData): boolean => !Number.isFinite(status.duration);

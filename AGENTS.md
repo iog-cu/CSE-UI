@@ -125,6 +125,18 @@ Known browser-mode limitation: `BrowserHUDFunctions.getWidgets()` returns `{}` a
 storage. The HUD Editor's sliders still update Redux, so in-session editing works but does not
 survive a reload.
 
+## Verification & code conventions
+
+- There is no test suite and no lint configuration; `prettier` is the only hygiene script. The
+  typecheck *is* the build: `ts-loader` runs without `transpileOnly`, so `npm run build:dev` (~30 s)
+  fails on type errors. A green build is the only automated evidence available.
+- Prefer `Number.isFinite` / `Number.isNaN` over the global `isFinite` / `isNaN`. The globals coerce
+  their argument, so `isFinite(null)` is `true` and a missing numeric field reads as a valid one.
+- `camelot/src/mainScreen/MainScreen-Styles.scss` is one ~14 000-line file. Widget styling goes there
+  as `HUD-<Widget>-<Part>` classes rather than as inline `style` props, matching the existing HUD
+  widgets. Upstream still carries plenty of inline styles — don't churn them.
+- History is squashed, so `git bisect` cannot localise a behaviour change; diff release tags instead.
+
 ## Testing in-game & debugging
 
 - In-game: launch through the patcher with `uiOverrideDirectory="<abs path to dist>" overrideUI=1`
